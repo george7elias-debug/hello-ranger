@@ -1,0 +1,37 @@
+name: Build Hello Ranger
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: SDL App ID (leave blank for now)
+        required: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Unpack the project
+        env:
+          APP_ID: ${{ inputs.app_id }}
+        run: |
+          unzip -q HelloRanger.zip
+          if [ -n "$APP_ID" ]; then
+            printf 'let sdlAppID = "%s"\n' "$APP_ID" > HelloRanger/HelloRanger/AppID.swift
+          fi
+      - name: Build
+        run: |
+          cd HelloRanger
+          xcodebuild -project HelloRanger.xcodeproj -scheme HelloRanger -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R HelloRanger/build/Build/Products/Release-iphoneos/HelloRanger.app Payload/
+          zip -qry HelloRanger.ipa Payload
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HelloRanger-app
+          path: HelloRanger.ipa
+          if-no-files-found: error
